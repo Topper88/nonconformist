@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>п o п c o п f o r m i s t | The Circle of Destiny v2.1</title>
+<title>п o п c o п f o r m i s t | The Circle of Destiny v2.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
   :root {
@@ -112,7 +112,7 @@
   #mini-eq { height:16px; display:flex; align-items:end; gap:2px; opacity:.45; }
   #mini-eq.active { opacity:1; }
   #mini-eq i { display:block; width:3px; height:4px; background:var(--accent); border-radius:2px; box-shadow:0 0 6px var(--accent); transition:height .08s; }
-  #iframe-holder iframe { border-radius: 10px; width: 100%; height: 166px; border: none; }
+  #iframe-holder iframe { display:block; border-radius: 10px; width: 100%; height: 300px; border: none; }
   .player-footer-actions {
     display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 11.5px;
   }
@@ -179,7 +179,7 @@
 <!-- Top-Left HUD -->
 <div id="hud-top">
   <h1>п o п c o п f o r m i s t</h1>
-  <span class="subtitle">The Circle of Destiny v2.1</span>
+  <span class="subtitle">The Circle of Destiny v2.2</span>
   <div class="stats-row">
     <span id="discovery-counter">✨ Destinies: 0 / 96</span>
     <button id="open-catalog-btn" style="background:none;border:none;color:#55ccff;cursor:pointer;font-family:inherit;font-size:11px;text-decoration:underline;">All 96 Tracks ☰</button>
@@ -290,20 +290,12 @@
     { prefix: 'bb', title: "Bonus Box", playlist: "https://soundcloud.com/musique_residentielle/sets/bonus-box", tracks: ["https://soundcloud.com/musique_residentielle/bb_01","https://soundcloud.com/musique_residentielle/bb_02","https://soundcloud.com/musique_residentielle/bb_03","https://soundcloud.com/musique_residentielle/bb_04","https://soundcloud.com/musique_residentielle/bb_05","https://soundcloud.com/musique_residentielle/bb_06","https://soundcloud.com/musique_residentielle/bb_07","https://soundcloud.com/musique_residentielle/bb_08","https://soundcloud.com/musique_residentielle/bb_09","https://soundcloud.com/musique_residentielle/bb_10","https://soundcloud.com/musique_residentielle/bb_11","https://soundcloud.com/musique_residentielle/bb_12"], art: "https://i1.sndcdn.com/artworks-000684027330-5v4q3t-t500x500.jpg" }
   ];
 
-  // --- DISCOVERY TRACKER (localStorage) ---
-  const STORAGE_KEY = 'nonconformist_discovered_v2';
-  let discoveredSet = new Set();
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    if (Array.isArray(saved)) discoveredSet = new Set(saved);
-  } catch (e) {}
+  // --- DISCOVERY TRACKER (in-memory; resets on every page load) ---
+  const discoveredSet = new Set();
 
   function markDiscovered(id) {
     if (!id) return;
     discoveredSet.add(id);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...discoveredSet]));
-    } catch (e) {}
     document.getElementById('discovery-counter').textContent = `✨ Destinies: ${discoveredSet.size} / 96`;
   }
   document.getElementById('discovery-counter').textContent = `✨ Destinies: ${discoveredSet.size} / 96`;
@@ -694,7 +686,7 @@
     document.getElementById('player-track-title').textContent = title;
     setArtwork(albums[albumIndex], url);
     document.getElementById('iframe-holder').innerHTML =
-      `<iframe title="SoundCloud player: ${title.replace(/[<>"&]/g, '')}" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%232ec4b6&auto_play=true&visual=false&show_artwork=true"></iframe>`;
+      `<iframe title="SoundCloud player: ${title.replace(/[<>"&]/g, '')}" height="300" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ecab99&auto_play=true&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true&visual=true&show_artwork=true"></iframe>`;
     soundcloudWidget = null; widgetIsPlaying = true;
     document.getElementById('audio-state').textContent = 'loading';
     const currentFrame = document.querySelector('#iframe-holder iframe');
@@ -704,8 +696,9 @@
     else if (albums[albumIndex]) history.replaceState(null, '', `#${albums[albumIndex].prefix}`);
     renderCatalogTracks(activeAlbumIndex);
     renderDockPlaylist();
-    activeSpriteOrigin = new THREE.Vector3(treeNodes[albumIndex].x, 13, treeNodes[albumIndex].z);
-    if (activeTrackIndex !== null) activeSpriteOrigin.copy(fruitNodes[albumIndex * 12 + activeTrackIndex].getWorldPosition(new THREE.Vector3()));
+    // Use the active tree center as the anchor; symbols are emitted on a clear outer ring.
+    activeSpriteOrigin.set(treeNodes[albumIndex].x, 13, treeNodes[albumIndex].z);
+    spawnSymbols(.75);
   }
 
   function rollFate() {
@@ -836,13 +829,19 @@
     symbolCtx.clearRect(0, 0, 128, 128); symbolCtx.font = '96px serif'; symbolCtx.textAlign = 'center'; symbolCtx.textBaseline = 'middle';
     symbolCtx.shadowColor = '#55ccff'; symbolCtx.shadowBlur = 18; symbolCtx.fillStyle = ['#55ccff','#ffcc44','#ff66aa','#ffffff'][Math.floor(Math.random()*4)];
     symbolCtx.fillText(glyph, 64, 66); symbolTexture.needsUpdate = true;
-    const sources = [activeSpriteOrigin, stonehenge.position.clone().add(new THREE.Vector3(0, 8, 0)),
-      treeNodes[activeAlbumIndex].tree.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 16, 0))];
-    for (const origin of sources) {
+    // Canopy radius is 7.5; this 12.5-unit ring keeps sprites clear of tree geometry.
+    const ringRadius = 12.5;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2 + Math.random() * .18;
       const p = symbolPool[symbolCursor++ % symbolPool.length];
-      p.sprite.position.copy(origin); p.sprite.visible = true; p.sprite.material.opacity = .9;
+      p.sprite.position.set(
+        activeSpriteOrigin.x + Math.cos(angle) * ringRadius,
+        activeSpriteOrigin.y + (Math.random() - .5) * 4,
+        activeSpriteOrigin.z + Math.sin(angle) * ringRadius
+      );
+      p.sprite.visible = true; p.sprite.material.opacity = .9;
       p.sprite.scale.setScalar(1.4 + strength * 2.5); p.life = 1;
-      p.velocity.set((Math.random()-.5)*.12, .08 + Math.random()*.14 + strength*.15, (Math.random()-.5)*.12);
+      p.velocity.set(Math.cos(angle) * .08 + (Math.random()-.5)*.04, .08 + Math.random()*.14 + strength*.15, Math.sin(angle) * .08 + (Math.random()-.5)*.04);
     }
   }
   const frequencyData = new Uint8Array(1024);
