@@ -150,7 +150,7 @@
   .tablet-heading h2 { margin:0; font: 600 20px 'Cinzel',serif; letter-spacing:.1em; text-transform:uppercase; text-shadow:1px 1px 0 #b9a77d,-1px -1px 1px rgba(0,0,0,.8); }
   #tablet-track { margin:7px 0 16px; color:#d1c49f; font:400 13px 'Cinzel',serif; }
   #tablet-inscription { overflow:auto; min-height:120px; padding:14px 13px; border-top:1px solid rgba(190,171,125,.4); border-bottom:1px solid rgba(190,171,125,.4); white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; color:#d8cba7; font-family:'Cinzel',serif; font-size:17px; font-weight:400; line-height:1.7; text-shadow:0 1px 0 rgba(255,233,176,.42),0 -1px 0 rgba(0,0,0,.82); }
-  #tablet-status { margin-top:12px; color:#d1c49f; font:400 12px 'Cinzel',serif; }
+  #tablet-footer { margin-top:12px; color:#b9aa85; font:400 11px 'Cinzel',serif; letter-spacing:.025em; text-align:center; }
   #tablet-close { color:#382f20; border-color:rgba(54,43,27,.45); background:rgba(255,245,215,.3); z-index:1; flex:none; }
   /* Accessible Tracklist / Tree Inspector Drawer */
   #catalog-drawer {
@@ -216,7 +216,6 @@
   <div class="hud-instructions">
     • <strong>Click Stonehenge</strong> or <strong>🎲 Roll Fate</strong> for instant destiny<br>
     • <strong>Tap Chests</strong> for Full Albums • <strong>Tap Fruits</strong> for Songs<br>
-    • Use <strong>◀ / ▶</strong> or arrow keys to glide between the 8 Trees
   </div>
   <div class="hud-links">
     <a href="https://ko-fi.com/n_nconformist" target="_blank" rel="noopener">☕ Tip on Ko-fi</a>
@@ -275,9 +274,9 @@
 <div id="tablet-modal" role="dialog" aria-modal="true" aria-labelledby="tablet-heading" aria-hidden="true">
   <section class="stone-tablet">
     <div class="tablet-hanging" aria-hidden="true"></div>
-    <div class="tablet-heading"><div><h2 id="tablet-heading">📜 Stone Tablet</h2><div id="tablet-track">Awaiting the current track…</div></div><button class="icon-btn" id="tablet-close" aria-label="Close inscription">×</button></div>
+    <div class="tablet-heading"><div><h2 id="tablet-heading">Awaiting a track…</h2><div id="tablet-track">The Circle of Destiny</div></div><button class="icon-btn" id="tablet-close" aria-label="Close inscription">×</button></div>
     <div id="tablet-inscription" tabindex="0">No inscription carved upon this stone…</div>
-    <div id="tablet-status" aria-live="polite">The tablet awaits a SoundCloud track description.</div>
+    <div id="tablet-footer">© All rights reserved · Lyrics &amp; composition by п o п c o п f o r m i s t</div>
   </section>
 </div>
 
@@ -541,12 +540,20 @@
     tabletRecords.push({ group: stoneTabletGroup, face, album, albumIndex, track: 'Awaiting a chosen destiny', box: album.title, description: 'Tap a fruit, chest, or Roll Fate to awaken the inscription.', bornAt: 0, visible: false, lastScale: 0 });
     interactables.push(stone, face);
   }
+  function setTabletHeader(title, boxTitle) {
+    const heading = document.getElementById('tablet-heading');
+    const subtitle = document.getElementById('tablet-track');
+    if (title) heading.textContent = title;
+    if (boxTitle) subtitle.textContent = boxTitle;
+    subtitle.hidden = !!(title && subtitle.textContent.trim().toLocaleLowerCase() === title.trim().toLocaleLowerCase());
+  }
   function setActiveTablet(albumIndex, title, boxTitle) {
     const record = tabletRecords[albumIndex];
     if (!record) return;
     for (const item of tabletRecords) { item.visible = false; item.group.visible = false; }
     record.visible = true; record.group.visible = true; record.group.scale.setScalar(.001); record.bornAt = performance.now();
     record.track = title || 'Untitled track'; record.box = boxTitle || record.album.title;
+    setTabletHeader(record.track, record.box);
     record.description = 'deciphering inscription...';
     tabletCanvasState.track = record.track; tabletCanvasState.box = record.box; tabletCanvasState.description = record.description;
     void updateStoneTablet3DTexture();
@@ -876,16 +883,12 @@
         const title = data.title || fallbackTitle || document.getElementById('player-track-title').textContent;
         updateActiveTabletText(description, title);
         document.getElementById('tablet-inscription').textContent = description;
-        document.getElementById('tablet-track').textContent = title;
-        document.getElementById('tablet-status').textContent = 'Inscription found on this track.';
+        setTabletHeader(title);
       } else if (!tabletHasDescription) {
         updateActiveTabletText('No description is available for this track…', fallbackTitle);
-        document.getElementById('tablet-status').textContent = 'No description is available for this track.';
       }
     } catch (error) {
-      if (requestSerial === descriptionRequestSerial && activeTrackUrl === requestedUrl && !tabletHasDescription) {
-        document.getElementById('tablet-status').textContent = 'Waiting for SoundCloud track details.';
-      }
+      // SoundCloud descriptions are optional; the reserved-rights footer remains static.
     } finally {
       if (descriptionFallbackPendingUrl === requestedUrl) descriptionFallbackPendingUrl = '';
       if (requestSerial === descriptionRequestSerial && activeTrackUrl === requestedUrl) descriptionFallbackResolvedUrl = requestedUrl;
@@ -902,22 +905,22 @@
         const description = typeof sound.description === 'string' ? sound.description.trim() : '';
         if (key && key !== lastWidgetSoundKey) {
           lastWidgetSoundKey = key;
-          document.getElementById('tablet-track').textContent = sound.title || document.getElementById('player-track-title').textContent;
+          setTabletHeader(sound.title || document.getElementById('player-track-title').textContent);
         }
         if (description) {
           tabletHasDescription = true;
           updateActiveTabletText(description, sound.title || document.getElementById('player-track-title').textContent);
           document.getElementById('tablet-inscription').textContent = description;
-          document.getElementById('tablet-status').textContent = 'Inscription found on this track.';
+          setTabletHeader(sound.title || document.getElementById('player-track-title').textContent);
         } else if (activeTrackUrl) {
           void fetchAndApplyTrackDescription(activeTrackUrl, sound.title || document.getElementById('player-track-title').textContent);
         }
         if (document.getElementById('tablet-modal').classList.contains('open')) {
-          document.getElementById('tablet-track').textContent = sound.title || document.getElementById('player-track-title').textContent;
+          setTabletHeader(sound.title || document.getElementById('player-track-title').textContent);
         }
       });
     } catch (error) {
-      document.getElementById('tablet-status').textContent = 'SoundCloud has not supplied this track’s description.';
+      // Track descriptions are optional; the reserved-rights footer remains static.
     }
   }
 
@@ -967,9 +970,8 @@
     lastWidgetSoundKey = ''; tabletHasDescription = false;
     setActiveTablet(albumIndex, title, boxTitle);
     void fetchAndApplyTrackDescription(url, title);
-    document.getElementById('tablet-track').textContent = title;
+    setTabletHeader(title, boxTitle || albums[albumIndex]?.title);
     document.getElementById('tablet-inscription').textContent = 'deciphering inscription...';
-    document.getElementById('tablet-status').textContent = 'Waiting for SoundCloud track details.';
     const currentFrame = document.querySelector('#iframe-holder iframe');
     currentFrame.addEventListener('load', bindSoundCloudWidget, { once: true });
     setTimeout(bindSoundCloudWidget, 1200);
