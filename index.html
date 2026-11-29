@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>п o п c o п f o r m i s t | The Circle of Destiny v2.2</title>
+<title>п o п c o п f o r m i s t | The Circle of Destiny v2.3</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
   :root {
@@ -114,7 +114,8 @@
   #mini-eq i { display:block; width:3px; height:4px; background:var(--accent); border-radius:2px; box-shadow:0 0 6px var(--accent); transition:height .08s; }
   #iframe-holder iframe { display:block; border-radius: 10px; width: 100%; height: 300px; border: none; }
   .player-footer-actions {
-    display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 11.5px;
+    display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 6px;
+    margin-top: 10px; font-size: 11.5px;
   }
   .action-pill {
     background: rgba(85, 204, 255, 0.14); border: 1px solid var(--border);
@@ -123,6 +124,30 @@
   }
   .action-pill:hover { background: rgba(85, 204, 255, 0.28); }
 
+  /* Independent SoundCloud description / lyrics tablet */
+  #tablet-modal {
+    position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center;
+    padding: 20px; background: rgba(2, 4, 10, .76); backdrop-filter: blur(7px);
+  }
+  #tablet-modal.open { display: flex; }
+  .stone-tablet {
+    position: relative; width: min(620px, 94vw); max-height: min(82vh, 760px); display: flex; flex-direction: column;
+    padding: 28px 30px 26px; overflow: hidden; border: 7px ridge #78694b; border-radius: 22px 18px 25px 19px;
+    color: #332b1e; background-color: #a99a78;
+    background-image: radial-gradient(ellipse at 15% 20%, rgba(255,240,190,.28), transparent 35%),
+      radial-gradient(ellipse at 85% 75%, rgba(47,35,18,.24), transparent 42%),
+      repeating-linear-gradient(7deg, rgba(57,45,28,.055) 0 1px, transparent 1px 5px),
+      linear-gradient(135deg,#b7a783,#928365 55%,#b4a17a);
+    box-shadow: inset 0 2px 8px rgba(255,245,205,.48), inset 0 -8px 14px rgba(38,28,16,.33), 0 24px 70px #000;
+  }
+  .stone-tablet::before { content:''; position:absolute; inset:10px; pointer-events:none; border:1px solid rgba(54,43,27,.4); border-radius:13px 10px 16px 12px; }
+  .tablet-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; position:relative; }
+  .tablet-heading h2 { margin:0; font: bold 20px Georgia,serif; letter-spacing:.1em; text-transform:uppercase; text-shadow:1px 1px 0 #d0c19c,-1px -1px 1px rgba(40,31,20,.65); }
+  #tablet-track { margin:7px 0 16px; color:#51442d; font:italic 13px Georgia,serif; }
+  #tablet-inscription { overflow:auto; min-height:120px; padding:14px 13px; border-top:1px solid rgba(51,40,24,.35); border-bottom:1px solid rgba(51,40,24,.35); white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; color:#332c21; font: 17px/1.7 Georgia,'Times New Roman',serif; text-shadow:0 1px 0 rgba(240,224,187,.46),0 -1px 0 rgba(37,29,20,.32); }
+  #tablet-status { margin-top:12px; color:#51442d; font:italic 12px Georgia,serif; }
+  #tablet-close { color:#382f20; border-color:rgba(54,43,27,.45); background:rgba(255,245,215,.3); z-index:1; flex:none; }
+  #tablet-open-btn { white-space:nowrap; }
   /* Accessible Tracklist / Tree Inspector Drawer */
   #catalog-drawer {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -179,7 +204,7 @@
 <!-- Top-Left HUD -->
 <div id="hud-top">
   <h1>п o п c o п f o r m i s t</h1>
-  <span class="subtitle">The Circle of Destiny v2.2</span>
+  <span class="subtitle">The Circle of Destiny v2.3</span>
   <div class="stats-row">
     <span id="discovery-counter">✨ Destinies: 0 / 96</span>
     <button id="open-catalog-btn" style="background:none;border:none;color:#55ccff;cursor:pointer;font-family:inherit;font-size:11px;text-decoration:underline;">All 96 Tracks ☰</button>
@@ -222,6 +247,7 @@
   <div id="player-body">
     <div id="iframe-holder"></div>
     <div class="player-footer-actions">
+      <button class="action-pill" id="tablet-open-btn" aria-label="Read current track description or lyrics">📜 Read Tablet Inscription</button>
       <button class="action-pill" id="btn-play-box">📦 Play Full Box Playlist</button>
       <button class="action-pill" id="reroll-mini-btn">🎲 Next Fate</button>
     </div>
@@ -246,6 +272,15 @@
     <button class="action-pill" id="drawer-play-box-btn">▶ Play Entire Box</button>
   </div>
   <div class="track-grid" id="drawer-tracks"></div>
+</div>
+
+<!-- Separate tablet overlay: opening/closing it never controls playback -->
+<div id="tablet-modal" role="dialog" aria-modal="true" aria-labelledby="tablet-heading" aria-hidden="true">
+  <section class="stone-tablet">
+    <div class="tablet-heading"><div><h2 id="tablet-heading">📜 Stone Tablet</h2><div id="tablet-track">Awaiting the current track…</div></div><button class="icon-btn" id="tablet-close" aria-label="Close inscription">×</button></div>
+    <div id="tablet-inscription" tabindex="0">No inscription carved upon this stone…</div>
+    <div id="tablet-status" aria-live="polite">The tablet awaits a SoundCloud track description.</div>
+  </section>
 </div>
 
 <!-- Bottom Navigation Bar -->
@@ -484,7 +519,10 @@
   let focusedTreeIndex = -1; // -1 = Circle Overview
 
   let lastUserInteraction = 0;
-  function signalUserInteraction() { lastUserInteraction = performance.now(); }
+  let boundedPullback = false, pullbackStartedAt = 0, cameraFrameTime = 0;
+  const PULLBACK_CAP = 34, PULLBACK_RATE = 0.09; // world units per second, hard stop
+  function signalUserInteraction() { lastUserInteraction = performance.now(); boundedPullback = false; }
+  function beginBoundedPullback() { boundedPullback = true; pullbackStartedAt = 0; }
 
   function focusOverview() {
     signalUserInteraction();
@@ -620,7 +658,9 @@
   let activeTrackId = null;
   let toastTimeout = null;
   let soundcloudWidget = null;
+  let boundWidgetFrame = null;
   let widgetIsPlaying = false;
+  let lastWidgetSoundKey = '', lastSoundPollAt = 0;
   let audioContext = null, analyser = null, audioSource = null, bassStream = null;
   let bassLevel = 0, lastPulseAt = 0, pulseStrength = 0;
   let activeSpriteOrigin = new THREE.Vector3(0, 8, 0);
@@ -636,21 +676,52 @@
 
   function bindSoundCloudWidget() {
     const iframe = document.querySelector('#iframe-holder iframe');
-    if (!iframe || !window.SC || !window.SC.Widget) return;
+    if (!iframe || !window.SC || !window.SC.Widget || boundWidgetFrame === iframe) return;
+    boundWidgetFrame = iframe;
     soundcloudWidget = window.SC.Widget(iframe);
     const E = window.SC.Widget.Events;
     soundcloudWidget.bind(E.READY, () => {
-      soundcloudWidget.bind(E.PLAY, () => { widgetIsPlaying = true; document.getElementById('audio-state').textContent = 'playing'; });
+      updateTabletFromCurrentSound();
+      soundcloudWidget.bind(E.PLAY, () => { widgetIsPlaying = true; document.getElementById('audio-state').textContent = 'playing'; updateTabletFromCurrentSound(); });
       soundcloudWidget.bind(E.PAUSE, () => { widgetIsPlaying = false; document.getElementById('audio-state').textContent = 'paused'; });
       soundcloudWidget.bind(E.FINISH, () => { widgetIsPlaying = false; document.getElementById('audio-state').textContent = 'finished'; });
       soundcloudWidget.bind(E.PLAY_PROGRESS, event => {
         const time = performance.now();
+        // Playlist advances may not emit a distinct track-change event: poll the current track object at a bounded rate.
+        if (time - lastSoundPollAt > 900) { lastSoundPollAt = time; updateTabletFromCurrentSound(); }
         if (widgetIsPlaying && event && event.relativePosition > 0 && time - lastPulseAt > 2100) {
           bassLevel = Math.max(bassLevel, 0.45 + Math.random() * 0.3);
         }
       });
     });
   }
+  function updateTabletFromCurrentSound() {
+    const widget = soundcloudWidget;
+    if (!widget || typeof widget.getCurrentSound !== 'function') return;
+    try {
+      widget.getCurrentSound(sound => {
+        if (widget !== soundcloudWidget || !sound) return;
+        const key = String(sound.id || sound.permalink_url || sound.title || '');
+        const description = typeof sound.description === 'string' ? sound.description.trim() : '';
+        if (key && key !== lastWidgetSoundKey) {
+          lastWidgetSoundKey = key;
+          document.getElementById('tablet-track').textContent = sound.title || document.getElementById('player-track-title').textContent;
+        }
+        tabletHasDescription = !!description;
+        document.getElementById('tablet-inscription').textContent = description || 'No inscription carved upon this stone…';
+        document.getElementById('tablet-status').textContent = description
+          ? 'Inscription found on this track.'
+          : 'No description is available for this track.';
+        document.getElementById('tablet-open-btn').textContent = description ? '📜 Inscription Found' : '📜 No Inscription';
+        if (document.getElementById('tablet-modal').classList.contains('open')) {
+          document.getElementById('tablet-track').textContent = sound.title || document.getElementById('player-track-title').textContent;
+        }
+      });
+    } catch (error) {
+      document.getElementById('tablet-status').textContent = 'SoundCloud has not supplied this track’s description.';
+    }
+  }
+
   (function loadSCWidgetAPI() {
     if (window.SC && window.SC.Widget) { bindSoundCloudWidget(); return; }
     const api = document.createElement('script'); api.src = 'https://w.soundcloud.com/player/api.js'; api.async = true;
@@ -688,6 +759,11 @@
     document.getElementById('iframe-holder').innerHTML =
       `<iframe title="SoundCloud player: ${title.replace(/[<>"&]/g, '')}" height="300" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ecab99&auto_play=true&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true&visual=true&show_artwork=true"></iframe>`;
     soundcloudWidget = null; widgetIsPlaying = true;
+    lastWidgetSoundKey = ''; tabletHasDescription = false;
+    document.getElementById('tablet-track').textContent = title;
+    document.getElementById('tablet-inscription').textContent = 'The inscription is being sought…';
+    document.getElementById('tablet-status').textContent = 'Waiting for SoundCloud track details.';
+    document.getElementById('tablet-open-btn').textContent = '📜 Read Tablet Inscription';
     document.getElementById('audio-state').textContent = 'loading';
     const currentFrame = document.querySelector('#iframe-holder iframe');
     currentFrame.addEventListener('load', bindSoundCloudWidget, { once: true });
@@ -722,6 +798,7 @@
 
     // Glide camera to the chosen tree & play immediately
     focusTree(albumIndex);
+    beginBoundedPullback();
     loadTrack({
       url: chosenAlbum.tracks[trackIndex],
       title: chosenTitle,
@@ -737,6 +814,7 @@
       rollFate();
     } else if (data.type === 'fruit') {
       focusTree(data.albumIndex);
+      beginBoundedPullback();
       loadTrack({
         url: data.url,
         title: data.trackTitle,
@@ -746,6 +824,7 @@
       });
     } else if (data.type === 'chest') {
       focusTree(data.albumIndex);
+      beginBoundedPullback();
       loadTrack({
         url: data.url,
         title: `${data.albumTitle} (Full Box)`,
@@ -754,6 +833,18 @@
       });
     }
   }
+
+  const tabletModal = document.getElementById('tablet-modal');
+  function openTablet() {
+    tabletModal.classList.add('open'); tabletModal.setAttribute('aria-hidden', 'false');
+    updateTabletFromCurrentSound();
+    document.getElementById('tablet-close').focus();
+  }
+  function closeTablet() { tabletModal.classList.remove('open'); tabletModal.setAttribute('aria-hidden', 'true'); }
+  document.getElementById('tablet-open-btn').onclick = openTablet;
+  document.getElementById('tablet-close').onclick = closeTablet;
+  tabletModal.addEventListener('click', event => { if (event.target === tabletModal) closeTablet(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && tabletModal.classList.contains('open')) closeTablet(); });
 
   document.getElementById('roll-fate-btn').onclick = rollFate;
   document.getElementById('reroll-mini-btn').onclick = rollFate;
@@ -990,6 +1081,9 @@
   function animate() {
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
+    const frameNow = performance.now();
+    const frameDelta = cameraFrameTime ? Math.min((frameNow - cameraFrameTime) / 1000, 0.1) : 0;
+    cameraFrameTime = frameNow;
 
     updateBass(t);
     if (!isDragging && performance.now() - lastUserInteraction > 3500) {
@@ -1000,6 +1094,11 @@
     let diffTheta = targetTheta - theta;
     diffTheta = Math.atan2(Math.sin(diffTheta), Math.cos(diffTheta));
     theta += diffTheta * 0.06;
+    if (boundedPullback) {
+      if (!pullbackStartedAt && Math.abs(radius - 22) < 0.65 && Math.abs(targetRadius - 22) < 0.01) pullbackStartedAt = frameNow;
+      if (pullbackStartedAt && frameNow - pullbackStartedAt > 1800) targetRadius = Math.min(PULLBACK_CAP, targetRadius + PULLBACK_RATE * frameDelta);
+      if (targetRadius >= PULLBACK_CAP) boundedPullback = false;
+    }
     radius += (targetRadius - radius) * 0.06;
     phi += (targetPhi - phi) * 0.06;
     lookAtTarget.lerp(desiredLookAt, 0.07);
