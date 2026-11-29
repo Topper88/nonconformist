@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>п o п c o п f o r m i s t | The Circle of Destiny v2.0</title>
+<title>п o п c o п f o r m i s t | The Circle of Destiny v2.1</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
   :root {
@@ -99,6 +99,19 @@
   }
   .icon-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
   #player-body { margin-top: 12px; }
+  .artwork-wrap { display:flex; align-items:center; gap:10px; min-width:0; }
+  #dock-artwork { width:48px; height:48px; object-fit:cover; border-radius:10px; border:1px solid var(--border); background:#101a2c; cursor:zoom-in; transition:all .25s ease; flex:none; }
+  #dock-artwork.enlarged { width:112px; height:112px; cursor:zoom-out; box-shadow:0 0 26px var(--accent-glow); }
+  #dock-playlist-panel { display:none; max-height:210px; overflow:auto; margin-top:10px; border-top:1px solid var(--border); padding-top:6px; }
+  #dock-playlist-panel.open { display:block; }
+  .dock-track-row { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; background:transparent; color:#dde; border:0; border-radius:7px; padding:6px 8px; font:11px 'Courier New',monospace; cursor:pointer; }
+  .dock-track-row:hover,.dock-track-row.active { background:rgba(85,204,255,.18); color:#fff; }
+  .dock-track-row.discovered .dock-track-name::after { content:' ✨'; color:var(--gold); }
+  .dock-audio-tools { display:flex; align-items:center; gap:8px; margin-top:9px; }
+  #bass-sync-btn { font-size:10px; padding:5px 8px; }
+  #mini-eq { height:16px; display:flex; align-items:end; gap:2px; opacity:.45; }
+  #mini-eq.active { opacity:1; }
+  #mini-eq i { display:block; width:3px; height:4px; background:var(--accent); border-radius:2px; box-shadow:0 0 6px var(--accent); transition:height .08s; }
   #iframe-holder iframe { border-radius: 10px; width: 100%; height: 166px; border: none; }
   .player-footer-actions {
     display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 11.5px;
@@ -166,7 +179,7 @@
 <!-- Top-Left HUD -->
 <div id="hud-top">
   <h1>п o п c o п f o r m i s t</h1>
-  <span class="subtitle">The Circle of Destiny v2.0</span>
+  <span class="subtitle">The Circle of Destiny v2.1</span>
   <div class="stats-row">
     <span id="discovery-counter">✨ Destinies: 0 / 96</span>
     <button id="open-catalog-btn" style="background:none;border:none;color:#55ccff;cursor:pointer;font-family:inherit;font-size:11px;text-decoration:underline;">All 96 Tracks ☰</button>
@@ -174,7 +187,7 @@
   <div class="hud-instructions">
     • <strong>Click Stonehenge</strong> or <strong>🎲 Roll Fate</strong> for instant destiny<br>
     • <strong>Tap Chests</strong> for Full Albums • <strong>Tap Fruits</strong> for Songs<br>
-    • Use <strong>◀ / ▶</strong> below to glide between the 8 Trees
+    • Use <strong>◀ / ▶</strong> or arrow keys to glide between the 8 Trees
   </div>
   <div class="hud-links">
     <a href="https://ko-fi.com/n_nconformist" target="_blank" rel="noopener">☕ Tip on Ko-fi</a>
@@ -193,9 +206,12 @@
 <!-- Docked Player -->
 <div id="player-dock">
   <div class="player-header">
-    <div class="player-title-wrap">
+    <div class="artwork-wrap">
+      <img id="dock-artwork" src="" alt="Album artwork" title="Click to enlarge artwork">
+      <div class="player-title-wrap">
       <span id="player-box-name">Wisdom Box</span>
       <h3 id="player-track-title">Track Title</h3>
+      </div>
     </div>
     <div class="player-controls-top">
       <button class="icon-btn" id="share-btn" title="Copy direct link to this track">🔗</button>
@@ -206,8 +222,14 @@
   <div id="player-body">
     <div id="iframe-holder"></div>
     <div class="player-footer-actions">
-      <button class="action-pill" id="play-full-box-btn">📦 Play Full Box Playlist</button>
+      <button class="action-pill" id="btn-play-box">📦 Play Full Box Playlist</button>
       <button class="action-pill" id="reroll-mini-btn">🎲 Next Fate</button>
+    </div>
+    <div id="dock-playlist-panel" aria-label="Active box playlist"></div>
+    <div class="dock-audio-tools">
+      <button class="action-pill" id="bass-sync-btn" title="Optional microphone or tab-audio bass analysis">⚡ Live Bass Sync</button>
+      <span id="mini-eq" aria-label="Audio activity"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span id="audio-state" style="font-size:10px;color:#9bb;">idle</span>
     </div>
   </div>
 </div>
@@ -338,6 +360,8 @@
   stonehenge.add(aura);
   scene.add(stonehenge);
   interactables.push(left, right, lintel, aura);
+  const pulseRing = new THREE.Mesh(new THREE.TorusGeometry(8, 0.18, 8, 72), new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.25 }));
+  pulseRing.rotation.x = Math.PI / 2; pulseRing.position.y = 0.15; scene.add(pulseRing);
 
   // Fruit geometries & colors
   const fruitShapes = [
@@ -362,6 +386,7 @@
   // Build Circle of 8 Trees, Chests, and 96 Fruits
   const radiusCircle = 34;
   const treeNodes = [];
+  const fruitNodes = [];
 
   albums.forEach((album, i) => {
     const angle = (i / albums.length) * Math.PI * 2;
@@ -409,6 +434,8 @@
         baseScale
       };
       tree.add(fruit);
+      fruit.userData.baseY = fruit.position.y;
+      fruitNodes.push(fruit);
       interactables.push(fruit);
     }
 
@@ -435,7 +462,7 @@
     scene.add(chest);
     interactables.push(body, lid, panel);
 
-    treeNodes.push({ angle, x, z, chestX, chestZ, album });
+    treeNodes.push({ angle, x, z, chestX, chestZ, album, tree });
   });
 
   // Background forest (non-raycasted for fast performance)
@@ -464,7 +491,11 @@
   const desiredLookAt = new THREE.Vector3(0, 6, 0);
   let focusedTreeIndex = -1; // -1 = Circle Overview
 
+  let lastUserInteraction = 0;
+  function signalUserInteraction() { lastUserInteraction = performance.now(); }
+
   function focusOverview() {
+    signalUserInteraction();
     focusedTreeIndex = -1;
     targetRadius = 70;
     targetPhi = Math.PI / 3.3;
@@ -473,6 +504,7 @@
   }
 
   function focusTree(index) {
+    signalUserInteraction();
     focusedTreeIndex = (index + albums.length) % albums.length;
     const node = treeNodes[focusedTreeIndex];
     // Position camera inside the circle looking outward at the tree + chest
@@ -524,6 +556,7 @@
   }
 
   renderer.domElement.addEventListener('pointerdown', e => {
+    signalUserInteraction();
     isDragging = true;
     dragDistance = 0;
     previousMouse = { x: e.clientX, y: e.clientY };
@@ -534,6 +567,7 @@
       const deltaX = e.clientX - previousMouse.x;
       const deltaY = e.clientY - previousMouse.y;
       dragDistance += Math.hypot(deltaX, deltaY);
+      signalUserInteraction();
       targetTheta -= deltaX * 0.0055;
       targetPhi = Math.max(0.25, Math.min(Math.PI / 2.05, targetPhi - deltaY * 0.005));
       previousMouse = { x: e.clientX, y: e.clientY };
@@ -579,38 +613,102 @@
     // Only trigger selection if user clicked/tapped without dragging
     if (dragDistance < 8) {
       const target = castAtClientPos(e.clientX, e.clientY);
-      if (target) handleObjectActivation(target);
+      if (target) { signalUserInteraction(); handleObjectActivation(target); }
     }
   });
 
   renderer.domElement.addEventListener('wheel', e => {
+    signalUserInteraction();
     targetRadius = Math.max(14, Math.min(130, targetRadius + e.deltaY * 0.05));
   }, { passive: true });
 
   // --- AUDIO PLAYBACK & FATE ENGINE ---
   let activeAlbumIndex = 0;
+  let activeTrackIndex = null;
+  let activeTrackId = null;
   let toastTimeout = null;
+  let soundcloudWidget = null;
+  let widgetIsPlaying = false;
+  let audioContext = null, analyser = null, audioSource = null, bassStream = null;
+  let bassLevel = 0, lastPulseAt = 0, pulseStrength = 0;
+  let activeSpriteOrigin = new THREE.Vector3(0, 8, 0);
+
+  function setArtwork(album, url) {
+    const img = document.getElementById('dock-artwork');
+    img.src = album.art;
+    img.onerror = () => { img.onerror = null; img.src = album.art; };
+    const endpoint = `https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(url)}`;
+    fetch(endpoint).then(r => { if (!r.ok) throw new Error('oEmbed unavailable'); return r.json(); })
+      .then(data => { if (data.thumbnail_url) img.src = data.thumbnail_url; }).catch(() => {});
+  }
+
+  function bindSoundCloudWidget() {
+    const iframe = document.querySelector('#iframe-holder iframe');
+    if (!iframe || !window.SC || !window.SC.Widget) return;
+    soundcloudWidget = window.SC.Widget(iframe);
+    const E = window.SC.Widget.Events;
+    soundcloudWidget.bind(E.READY, () => {
+      soundcloudWidget.bind(E.PLAY, () => { widgetIsPlaying = true; document.getElementById('audio-state').textContent = 'playing'; });
+      soundcloudWidget.bind(E.PAUSE, () => { widgetIsPlaying = false; document.getElementById('audio-state').textContent = 'paused'; });
+      soundcloudWidget.bind(E.FINISH, () => { widgetIsPlaying = false; document.getElementById('audio-state').textContent = 'finished'; });
+      soundcloudWidget.bind(E.PLAY_PROGRESS, event => {
+        const time = performance.now();
+        if (widgetIsPlaying && event && event.relativePosition > 0 && time - lastPulseAt > 2100) {
+          bassLevel = Math.max(bassLevel, 0.45 + Math.random() * 0.3);
+        }
+      });
+    });
+  }
+  (function loadSCWidgetAPI() {
+    if (window.SC && window.SC.Widget) { bindSoundCloudWidget(); return; }
+    const api = document.createElement('script'); api.src = 'https://w.soundcloud.com/player/api.js'; api.async = true;
+    api.onload = bindSoundCloudWidget; document.head.appendChild(api);
+  })();
+
+  function renderDockPlaylist() {
+    const panel = document.getElementById('dock-playlist-panel');
+    const album = albums[activeAlbumIndex];
+    panel.innerHTML = '';
+    trackTitles[album.prefix].forEach((name, index) => {
+      const id = `${album.prefix}-${index + 1}`;
+      const row = document.createElement('button');
+      row.className = 'dock-track-row' + (id === activeTrackId ? ' active' : '') + (discoveredSet.has(id) ? ' discovered' : '');
+      row.innerHTML = `<span class="dock-track-name">${index + 1}. ${name}</span><span>▶</span>`;
+      row.setAttribute('aria-label', `Play track ${index + 1}: ${name}${discoveredSet.has(id) ? ', discovered' : ''}`);
+      row.onclick = () => {
+        focusTree(activeAlbumIndex);
+        loadTrack({ url: album.tracks[index], title: name, boxTitle: album.title, albumIndex: activeAlbumIndex, trackId: id });
+      };
+      panel.appendChild(row);
+    });
+  }
 
   function loadTrack({ url, title, boxTitle, albumIndex = 0, trackId = null }) {
     activeAlbumIndex = albumIndex;
+    activeTrackId = trackId;
+    activeTrackIndex = trackId ? parseInt(trackId.split('-').pop(), 10) - 1 : null;
     const dock = document.getElementById('player-dock');
     dock.style.display = 'block';
     dock.classList.remove('minimized');
     document.getElementById('player-box-name').textContent = boxTitle || 'The Circle of Destiny';
     document.getElementById('player-track-title').textContent = title;
+    setArtwork(albums[albumIndex], url);
     document.getElementById('iframe-holder').innerHTML =
-      `<iframe allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%232ec4b6&auto_play=true&visual=false&show_artwork=true"></iframe>`;
-
-    if (trackId) {
-      markDiscovered(trackId);
-      history.replaceState(null, '', `#${trackId}`);
-    } else if (albums[albumIndex]) {
-      history.replaceState(null, '', `#${albums[albumIndex].prefix}`);
-    }
+      `<iframe title="SoundCloud player: ${title.replace(/[<>"&]/g, '')}" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%232ec4b6&auto_play=true&visual=false&show_artwork=true"></iframe>`;
+    soundcloudWidget = null; widgetIsPlaying = true;
+    document.getElementById('audio-state').textContent = 'loading';
+    const currentFrame = document.querySelector('#iframe-holder iframe');
+    currentFrame.addEventListener('load', bindSoundCloudWidget, { once: true });
+    setTimeout(bindSoundCloudWidget, 1200);
+    if (trackId) history.replaceState(null, '', `#${trackId}`);
+    else if (albums[albumIndex]) history.replaceState(null, '', `#${albums[albumIndex].prefix}`);
     renderCatalogTracks(activeAlbumIndex);
+    renderDockPlaylist();
+    activeSpriteOrigin = new THREE.Vector3(treeNodes[albumIndex].x, 13, treeNodes[albumIndex].z);
+    if (activeTrackIndex !== null) activeSpriteOrigin.copy(fruitNodes[albumIndex * 12 + activeTrackIndex].getWorldPosition(new THREE.Vector3()));
   }
 
-  function triggerFateRoll() {
+  function rollFate() {
     const d8 = Math.floor(Math.random() * 8) + 1;
     const d12 = Math.floor(Math.random() * 12) + 1;
     const albumIndex = d8 - 1;
@@ -618,6 +716,7 @@
     const chosenAlbum = albums[albumIndex];
     const chosenTitle = trackTitles[chosenAlbum.prefix][trackIndex];
     const trackId = `${chosenAlbum.prefix}-${d12}`;
+    markDiscovered(trackId);
 
     // Show non-blocking Toast Banner
     document.getElementById('toast-d8').textContent = `D8: ${d8}`;
@@ -642,7 +741,7 @@
   function handleObjectActivation(obj) {
     const data = obj.userData;
     if (data.type === 'stonehenge') {
-      triggerFateRoll();
+      rollFate();
     } else if (data.type === 'fruit') {
       focusTree(data.albumIndex);
       loadTrack({
@@ -663,9 +762,11 @@
     }
   }
 
-  document.getElementById('roll-fate-btn').onclick = triggerFateRoll;
-  document.getElementById('reroll-mini-btn').onclick = triggerFateRoll;
-  document.getElementById('play-full-box-btn').onclick = () => {
+  document.getElementById('roll-fate-btn').onclick = rollFate;
+  document.getElementById('reroll-mini-btn').onclick = rollFate;
+  document.getElementById('btn-play-box').onclick = () => {
+    const panel = document.getElementById('dock-playlist-panel');
+    panel.classList.toggle('open');
     const album = albums[activeAlbumIndex];
     loadTrack({
       url: album.playlist,
@@ -675,12 +776,18 @@
     });
   };
 
+  document.getElementById('dock-artwork').onclick = e => {
+    e.currentTarget.classList.toggle('enlarged');
+    e.currentTarget.style.position = e.currentTarget.classList.contains('enlarged') ? 'relative' : '';
+    e.currentTarget.style.zIndex = e.currentTarget.classList.contains('enlarged') ? '10' : '';
+  };
   document.getElementById('min-player-btn').onclick = () => {
     document.getElementById('player-dock').classList.toggle('minimized');
   };
   document.getElementById('close-player-btn').onclick = () => {
     document.getElementById('player-dock').style.display = 'none';
     document.getElementById('iframe-holder').innerHTML = '';
+    soundcloudWidget = null; widgetIsPlaying = false;
   };
   document.getElementById('share-btn').onclick = async () => {
     const shareUrl = window.location.href;
@@ -691,6 +798,93 @@
       setTimeout(() => (btn.textContent = '🔗'), 1800);
     } catch (e) {}
   };
+
+  document.getElementById('bass-sync-btn').onclick = async () => {
+    try {
+      const choice = confirm('OK: share tab/system audio (if supported). Cancel: use microphone input.');
+      bassStream = choice && navigator.mediaDevices.getDisplayMedia
+        ? await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })
+        : await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser(); analyser.fftSize = 2048;
+      audioSource = audioContext.createMediaStreamSource(bassStream); audioSource.connect(analyser);
+      document.getElementById('audio-state').textContent = 'live bass';
+      document.getElementById('bass-sync-btn').textContent = '⚡ Bass Sync On';
+      bassStream.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+        analyser = null; document.getElementById('audio-state').textContent = widgetIsPlaying ? 'playing' : 'idle';
+        document.getElementById('bass-sync-btn').textContent = '⚡ Live Bass Sync';
+      }));
+    } catch (error) {
+      document.getElementById('audio-state').textContent = 'sync unavailable';
+    }
+  };
+
+  // Bass envelope, pooled symbol sprites, and a bright pulse at the ritual circle.
+  const symbolPool = [];
+  const symbolGlyphs = ['★','☾','♥','✦','♪','☼'];
+  const symbolCanvas = document.createElement('canvas'); symbolCanvas.width = symbolCanvas.height = 128;
+  const symbolCtx = symbolCanvas.getContext('2d');
+  const symbolTexture = new THREE.CanvasTexture(symbolCanvas);
+  for (let i = 0; i < 72; i++) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: symbolTexture, transparent: true, depthWrite: false, opacity: 0 }));
+    sprite.scale.set(2.2, 2.2, 1); sprite.visible = false; scene.add(sprite);
+    symbolPool.push({ sprite, velocity: new THREE.Vector3(), life: 0 });
+  }
+  let symbolCursor = 0;
+  function spawnSymbols(strength) {
+    const glyph = symbolGlyphs[Math.floor(Math.random() * symbolGlyphs.length)];
+    symbolCtx.clearRect(0, 0, 128, 128); symbolCtx.font = '96px serif'; symbolCtx.textAlign = 'center'; symbolCtx.textBaseline = 'middle';
+    symbolCtx.shadowColor = '#55ccff'; symbolCtx.shadowBlur = 18; symbolCtx.fillStyle = ['#55ccff','#ffcc44','#ff66aa','#ffffff'][Math.floor(Math.random()*4)];
+    symbolCtx.fillText(glyph, 64, 66); symbolTexture.needsUpdate = true;
+    const sources = [activeSpriteOrigin, stonehenge.position.clone().add(new THREE.Vector3(0, 8, 0)),
+      treeNodes[activeAlbumIndex].tree.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 16, 0))];
+    for (const origin of sources) {
+      const p = symbolPool[symbolCursor++ % symbolPool.length];
+      p.sprite.position.copy(origin); p.sprite.visible = true; p.sprite.material.opacity = .9;
+      p.sprite.scale.setScalar(1.4 + strength * 2.5); p.life = 1;
+      p.velocity.set((Math.random()-.5)*.12, .08 + Math.random()*.14 + strength*.15, (Math.random()-.5)*.12);
+    }
+  }
+  const frequencyData = new Uint8Array(1024);
+  let envelope = 0;
+  function updateBass(t) {
+    let raw = 0;
+    if (analyser) {
+      analyser.getByteFrequencyData(frequencyData);
+      const hzPerBin = audioContext.sampleRate / analyser.fftSize;
+      const low = Math.max(0, Math.floor(20 / hzPerBin)), high = Math.min(frequencyData.length - 1, Math.ceil(140 / hzPerBin));
+      for (let i = low; i <= high; i++) raw += frequencyData[i];
+      raw = (raw / Math.max(1, high-low+1)) / 255;
+    } else if (widgetIsPlaying) {
+      raw = .2 + Math.max(0, Math.sin(t * 5.4)) * .34 + Math.max(0, Math.sin(t * 2.1 + .7)) * .2;
+    }
+    envelope += (raw - envelope) * (raw > envelope ? .34 : .07);
+    bassLevel = envelope;
+    pulseStrength = Math.max(0, (envelope - .2) * 2.2);
+    const eq = document.querySelectorAll('#mini-eq i');
+    eq.forEach((bar, i) => { bar.style.height = `${3 + Math.min(12, (raw * 34 * (0.55 + Math.abs(Math.sin(t*8+i))) ))}px`; });
+    document.getElementById('mini-eq').classList.toggle('active', widgetIsPlaying || !!analyser);
+    if ((pulseStrength > .3 || (widgetIsPlaying && t - lastPulseAt > 2.2)) && performance.now() - lastPulseAt > 260) {
+      lastPulseAt = performance.now(); spawnSymbols(Math.max(.3, pulseStrength));
+    }
+    for (const p of symbolPool) if (p.life > 0) {
+      p.sprite.position.add(p.velocity); p.life -= .014; p.sprite.material.opacity = Math.max(0, p.life);
+      if (p.life <= 0) p.sprite.visible = false;
+    }
+    aura.scale.setScalar(1 + pulseStrength * .12);
+    pulseRing.scale.setScalar(1 + pulseStrength * .2);
+    pulseRing.material.opacity = .18 + Math.min(.65, pulseStrength * .32);
+  }
+
+  window.addEventListener('keydown', event => {
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+      event.preventDefault(); signalUserInteraction();
+      if (event.key === 'ArrowLeft') focusTree(focusedTreeIndex <= 0 ? albums.length - 1 : focusedTreeIndex - 1);
+      if (event.key === 'ArrowRight') focusTree(focusedTreeIndex + 1);
+      if (event.key === 'ArrowUp') targetRadius = Math.max(14, targetRadius - 5);
+      if (event.key === 'ArrowDown') targetRadius = Math.min(130, targetRadius + 5);
+    }
+  });
 
   // --- ACCESSIBLE CATALOG DRAWER ---
   const drawer = document.getElementById('catalog-drawer');
@@ -798,6 +992,11 @@
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
 
+    updateBass(t);
+    if (!isDragging && performance.now() - lastUserInteraction > 3500) {
+      theta += 0.0012;
+      targetTheta = theta;
+    }
     // Shortest-angle interpolation for smooth camera orbiting
     let diffTheta = targetTheta - theta;
     diffTheta = Math.atan2(Math.sin(diffTheta), Math.cos(diffTheta));
@@ -807,17 +1006,20 @@
     lookAtTarget.lerp(desiredLookAt, 0.07);
 
     camera.position.x = lookAtTarget.x + radius * Math.sin(phi) * Math.cos(theta);
-    camera.position.y = lookAtTarget.y + radius * Math.cos(phi);
+    camera.position.y = lookAtTarget.y + radius * Math.cos(phi) + Math.sin(t * 0.32) * 0.16;
     camera.position.z = lookAtTarget.z + radius * Math.sin(phi) * Math.sin(theta);
     camera.lookAt(lookAtTarget);
 
-    const pulse = 1 + Math.sin(t * 1.4) * 0.04;
+    const pulse = 1 + Math.sin(t * 1.4) * 0.04 + pulseStrength * .025;
     if (hovered !== stonehenge) stonehenge.scale.setScalar(pulse);
-    auraMat.opacity = 0.18 + Math.sin(t * 1.8) * 0.09;
-
+    auraMat.opacity = 0.18 + Math.sin(t * 1.8) * 0.09 + pulseStrength * .1;
+    stars.rotation.y += 0.00008;
+    treeNodes.forEach((node, i) => { node.tree.rotation.z = Math.sin(t * .55 + i) * .012; });
+    fruitNodes.forEach((fruit, i) => { fruit.position.y = fruit.userData.baseY + Math.sin(t * 1.5 + i * .8) * .14; });
     renderer.render(scene, camera);
   }
   animate();
 </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
