@@ -9,12 +9,49 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
+    color-scheme: dark;
     --accent: #55ccff;
     --accent-glow: rgba(85, 204, 255, 0.45);
     --gold: #ffcc44;
     --panel-bg: rgba(10, 14, 28, 0.78);
     --border: rgba(120, 180, 255, 0.28);
+    --panel-ink: #eef;
+    --muted-ink: #ccd;
   }
+  body[data-theme="day"] {
+    color-scheme: light;
+    --accent: #155f68;
+    --accent-glow: rgba(30, 130, 115, 0.28);
+    --gold: #79510b;
+    --panel-bg: rgba(250, 247, 232, 0.9);
+    --border: rgba(112, 105, 70, 0.38);
+    --panel-ink: #26332b;
+    --muted-ink: #4c594b;
+  }
+  body[data-theme="day"] #hud-top h1,
+  body[data-theme="day"] #player-track-title,
+  body[data-theme="day"] .nav-btn,
+  body[data-theme="day"] .fate-btn,
+  body[data-theme="day"] .icon-btn,
+  body[data-theme="day"] #fate-toast,
+  body[data-theme="day"] #fate-toast #toast-text { color: var(--panel-ink); }
+  body[data-theme="day"] .hud-instructions,
+  body[data-theme="day"] #current-focus-label,
+  body[data-theme="day"] .subtitle,
+  body[data-theme="day"] .dock-track-row,
+  body[data-theme="day"] .track-item { color: var(--muted-ink); }
+  body[data-theme="day"] #nav-bar,
+  body[data-theme="day"] #hud-top,
+  body[data-theme="day"] #player-dock,
+  body[data-theme="day"] #catalog-drawer { box-shadow: 0 10px 30px rgba(56, 50, 31, .18); }
+  body[data-theme="day"] .nav-btn,
+  body[data-theme="day"] .icon-btn,
+  body[data-theme="day"] .track-item,
+  body[data-theme="day"] .dock-track-row { background: rgba(100, 91, 55, .08); border-color: rgba(100, 91, 55, .2); }
+  body[data-theme="day"] #cc { color: #465548; }
+  body[data-theme="day"] #cc a { color: #155f68; }
+  body[data-theme="day"] .tooltip { color: #24332c; background: rgba(250,247,232,.96); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; } }
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
   body { margin: 0; overflow: hidden; background: #050711; font-family: 'Courier New', monospace; color: #eef; }
   /* Keep the WebGL scene as the viewport background, beneath every HUD layer. */
@@ -43,6 +80,14 @@
     font-family: inherit; font-size: 12px; cursor: pointer; padding: 0;
   }
   .hud-links a:hover, .hud-links button:hover { text-decoration: underline; }
+  #mode-toggle {
+    display:inline-flex; align-items:center; gap:7px; margin-top:10px; padding:7px 10px;
+    border:1px solid var(--border); border-radius:999px; background:rgba(255,255,255,.08);
+    color:var(--panel-ink); font:11px 'Courier New',monospace; cursor:pointer; transition:background .2s, transform .2s;
+  }
+  #mode-toggle:hover { background:rgba(255,204,68,.17); transform:translateY(-1px); }
+  #mode-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  body[data-theme="day"] #mode-toggle { background:rgba(99,91,55,.08); }
 
   /* Navigation & Fate Bar (Bottom Center) */
   #nav-bar {
@@ -150,7 +195,8 @@
   .tablet-heading h2 { margin:0; font: 600 20px 'Cinzel',serif; letter-spacing:.1em; text-transform:uppercase; text-shadow:1px 1px 0 #b9a77d,-1px -1px 1px rgba(0,0,0,.8); }
   #tablet-track { margin:7px 0 16px; color:#d1c49f; font:400 13px 'Cinzel',serif; }
   #tablet-inscription { overflow:auto; min-height:120px; padding:14px 13px; border-top:1px solid rgba(190,171,125,.4); border-bottom:1px solid rgba(190,171,125,.4); white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; color:#d8cba7; font-family:'Cinzel',serif; font-size:17px; font-weight:400; line-height:1.7; text-shadow:0 1px 0 rgba(255,233,176,.42),0 -1px 0 rgba(0,0,0,.82); }
-  #tablet-footer { margin-top:12px; color:#b9aa85; font:400 11px 'Cinzel',serif; letter-spacing:.025em; text-align:center; }
+  /* The footer intentionally returns to the page's original Courier New face (not Cinzel). */
+  #tablet-footer { margin-top:12px; color:#b9aa85; font:400 11px 'Courier New',monospace; letter-spacing:0; text-align:center; }
   #tablet-close { color:#382f20; border-color:rgba(54,43,27,.45); background:rgba(255,245,215,.3); z-index:1; flex:none; }
   /* Accessible Tracklist / Tree Inspector Drawer */
   #catalog-drawer {
@@ -222,6 +268,7 @@
     <span style="color:#445;">|</span>
     <button id="reset-camera-btn">🔭 Overview</button>
   </div>
+  <button id="mode-toggle" type="button" aria-pressed="false" aria-label="Switch to daytime mode">☾ <span>Night · default</span></button>
 </div>
 
 <!-- Fate Toast Notification -->
@@ -369,14 +416,15 @@
   );
   scene.add(stars);
 
-  scene.add(new THREE.AmbientLight(0x4a5070, 1.1));
+  const ambient = new THREE.AmbientLight(0x4a5070, 1.1);
+  scene.add(ambient);
   const moon = new THREE.DirectionalLight(0xaaccff, 1.5);
   moon.position.set(30, 50, 20);
   scene.add(moon);
 
+  const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x0a1a0a, roughness: 1 });
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(800, 800),
-    new THREE.MeshStandardMaterial({ color: 0x0a1a0a, roughness: 1 })
+    new THREE.PlaneGeometry(800, 800), groundMaterial
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -1;
@@ -506,6 +554,8 @@
     profile.lineTo(-1.48, -3.22); profile.closePath();
     const holePath = new THREE.Path(); holePath.absellipse(0, 0, .22, .22, 0, Math.PI * 2, true, 0); profile.holes.push(holePath);
     const tabletGeometry = new THREE.ExtrudeGeometry(profile, { depth: .34, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: .08, bevelThickness: .06 });
+    tabletGeometry.computeBoundingBox();
+    const tabletVerticalShift = tabletGeometry.boundingBox.max.y - tabletGeometry.boundingBox.min.y;
     const tabletSideMaterial = new THREE.MeshStandardMaterial({ color: 0x8f8060, roughness: .96, metalness: .01 });
     const stone = new THREE.Mesh(tabletGeometry, [tabletStoneMaterial, tabletSideMaterial]);
     stone.position.y = 0;
@@ -526,7 +576,9 @@
     // Assembly local +Z faces the circle's centre, exactly where the focused camera sits.
     stoneTabletGroup.rotation.y = -angle - Math.PI / 2;
     const barkRadius = 2.15;
-    stoneTabletGroup.position.set(-Math.cos(angle) * barkRadius, 3.05, -Math.sin(angle) * barkRadius);
+    // Extruded profile runs from y=-3.45 to +0.48 (3.93 units); lift that height
+    // so the tablet's new lower edge sits precisely at its former upper edge.
+    stoneTabletGroup.position.set(-Math.cos(angle) * barkRadius, 3.05 + tabletVerticalShift, -Math.sin(angle) * barkRadius);
     const nailMount = new THREE.Group();
     nailMount.rotation.y = stoneTabletGroup.rotation.y; nailMount.position.copy(stoneTabletGroup.position);
     nailMount.add(nailGroup); tree.add(nailMount);
@@ -537,7 +589,7 @@
     inscriptionSpot.position.set(0, 1.15, 2.3);
     inscriptionSpot.target.position.set(0, -1.45, .35);
     stoneTabletGroup.add(inscriptionSpot, inscriptionSpot.target);
-    tabletRecords.push({ group: stoneTabletGroup, face, album, albumIndex, track: 'Awaiting a chosen destiny', box: album.title, description: 'Tap a fruit, chest, or Roll Fate to awaken the inscription.', bornAt: 0, visible: false, lastScale: 0 });
+    tabletRecords.push({ group: stoneTabletGroup, face, album, albumIndex, verticalShift: tabletVerticalShift, track: 'Awaiting a chosen destiny', box: album.title, description: 'Tap a fruit, chest, or Roll Fate to awaken the inscription.', bornAt: 0, visible: false, lastScale: 0 });
     interactables.push(stone, face);
   }
   function setTabletHeader(title, boxTitle) {
@@ -655,8 +707,25 @@
     scene.add(chest);
     interactables.push(body, lid, panel);
 
-    treeNodes.push({ angle, x, z, chestX, chestZ, album, tree });
+    treeNodes.push({ angle, x, z, chestX, chestZ, album, albumIndex: i, tree, chest });
   });
+
+  // Static world-space perch points; every location is calculated once (no per-frame raycasts).
+  const perchAnchors = [];
+  const addPerch = (x, y, z, kind) => perchAnchors.push({ position: new THREE.Vector3(x, y, z), kind });
+  for (const node of treeNodes) {
+    addPerch(node.chestX, 2.05, node.chestZ, 'chest');
+    node.tree.updateMatrixWorld(true);
+    // Trunk perches remain valid while a tablet is concealed; the raised inscription has its own point.
+    const side = node.angle + Math.PI / 2;
+    addPerch(node.x + Math.cos(side) * 2.1, 5.6, node.z + Math.sin(side) * 2.1, 'tree');
+    const tabletRecord = tabletRecords.find(record => record.albumIndex === node.albumIndex);
+    const raisedTabletY = 3.05 + tabletRecord.verticalShift;
+    addPerch(node.x - Math.cos(node.angle) * 2.15, raisedTabletY - 1.5, node.z - Math.sin(node.angle) * 2.15, 'tablet');
+  }
+  // Stonehenge's upright stones and lintel offer elevated, deterministic landing points.
+  addPerch(-6, 9, 1.7, 'stonehenge'); addPerch(6, 9, 1.7, 'stonehenge');
+  addPerch(0, 14.8, 1.8, 'stonehenge');
 
   // Background forest (non-raycasted for fast performance)
   const bgTrunkGeo = new THREE.CylinderGeometry(1, 1.6, 14, 6);
@@ -675,6 +744,138 @@
     tree.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
     scene.add(tree);
   }
+
+  // Day/night palette changes existing lights/materials; no extra dynamic lights are created.
+  let isDayMode = false;
+  const modeToggle = document.getElementById('mode-toggle');
+  // Lightweight daytime cloud canopy: 12 grouped puff clusters share one low-poly geometry/material.
+  const cloudGroup = new THREE.Group();
+  const cloudPuffGeo = new THREE.IcosahedronGeometry(2.8, 1);
+  const cloudPuffMat = new THREE.MeshStandardMaterial({ color: 0xfff6df, roughness: 1, flatShading: false });
+  const cloudClusters = [];
+  for (let i = 0; i < 12; i++) {
+    const cluster = new THREE.Group();
+    const angle = (i / 12) * Math.PI * 2 + (Math.random() - .5) * .16;
+    const distance = 86 + Math.random() * 56;
+    cluster.position.set(Math.cos(angle) * distance, 48 + Math.random() * 23, Math.sin(angle) * distance);
+    cluster.rotation.y = Math.random() * Math.PI * 2;
+    const puffCount = 4 + Math.floor(Math.random() * 3);
+    for (let j = 0; j < puffCount; j++) {
+      const puff = new THREE.Mesh(cloudPuffGeo, cloudPuffMat);
+      const spread = j === 0 ? 0 : 2.1 + Math.random() * 2.2;
+      const puffAngle = Math.random() * Math.PI * 2;
+      puff.position.set(j === 0 ? 0 : Math.cos(puffAngle) * spread, (Math.random() - .5) * 1.5, j === 0 ? 0 : Math.sin(puffAngle) * spread);
+      puff.scale.set(1.05 + Math.random() * .7, .62 + Math.random() * .48, .85 + Math.random() * .6);
+      cluster.add(puff);
+    }
+    cluster.userData.baseY = cluster.position.y;
+    cluster.userData.phase = Math.random() * Math.PI * 2;
+    cloudClusters.push(cluster);
+    cloudGroup.add(cluster);
+  }
+  scene.add(cloudGroup);
+  function setDayMode(day) {
+    isDayMode = !!day;
+    document.body.dataset.theme = isDayMode ? 'day' : 'night';
+    modeToggle.setAttribute('aria-pressed', String(isDayMode));
+    modeToggle.setAttribute('aria-label', isDayMode ? 'Switch to nighttime mode' : 'Switch to daytime mode');
+    modeToggle.innerHTML = isDayMode ? '☀ <span>Day · Golden Meadow</span>' : '☾ <span>Night · default</span>';
+    scene.background.set(isDayMode ? 0xb8d8d4 : 0x070b19);
+    scene.fog.color.set(isDayMode ? 0xc9dfcf : 0x0a1a2f);
+    scene.fog.density = isDayMode ? 0.00042 : 0.0008;
+    ambient.color.set(isDayMode ? 0xffe8c2 : 0x4a5070);
+    ambient.intensity = isDayMode ? 1.65 : 1.1;
+    moon.color.set(isDayMode ? 0xffe1a0 : 0xaaccff);
+    moon.intensity = isDayMode ? 2.1 : 1.5;
+    groundMaterial.color.set(isDayMode ? 0x567b3c : 0x0a1a0a);
+    stars.visible = !isDayMode;
+    fireflyGroup.visible = !isDayMode;
+    butterflyGroup.visible = isDayMode;
+    cloudGroup.visible = isDayMode;
+  }
+  modeToggle.addEventListener('click', () => setDayMode(!isDayMode));
+
+  // Exactly nine insects per palette. Their continuous flight/rest cycle is never reduced-motion gated.
+  const fireflyGroup = new THREE.Group(), butterflyGroup = new THREE.Group();
+  scene.add(fireflyGroup, butterflyGroup);
+  const fireflies = [], butterflies = [];
+  const fireflyCoreGeo = new THREE.SphereGeometry(.24, 10, 8);
+  const fireflyHaloGeo = new THREE.SphereGeometry(.58, 10, 8);
+  const fireflyCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffc0 });
+  const fireflyHaloMat = new THREE.MeshBasicMaterial({ color: 0xffbd3c, transparent: true, opacity: .52, depthWrite: false, blending: THREE.AdditiveBlending });
+  const wingGeo = new THREE.CircleGeometry(.78, 12);
+  const butterflyBodyGeo = new THREE.SphereGeometry(.095, 8, 6);
+  const butterflyWingMats = [0xffcf72,0xf69c78,0xffedaa,0xd4bdff,0xffa5be,0xa7e6d4,0xffd989,0xb7d6ff,0xf4a2d5].map(color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  for (let i=0; i<9; i++) {
+    const glow = new THREE.Group();
+    const halo = new THREE.Mesh(fireflyHaloGeo, fireflyHaloMat); halo.scale.setScalar(1.45);
+    glow.add(halo, new THREE.Mesh(fireflyCoreGeo, fireflyCoreMat));
+    fireflyGroup.add(glow); fireflies.push({ mesh: glow, phase: 0, from: i%perchAnchors.length, to: (i*3+7)%perchAnchors.length, flying: false, duration: 0, elapsed: 0, restDuration: 1.8, weave: 0, weavePhase: i*1.7, sx:0, sy:0, sz:0, cx1:0, cy1:0, cz1:0, cx2:0, cy2:0, cz2:0 });
+    const insect = new THREE.Group();
+    const body = new THREE.Mesh(butterflyBodyGeo, new THREE.MeshBasicMaterial({color:0x513a37}));
+    const leftWing = new THREE.Mesh(wingGeo, butterflyWingMats[i]); leftWing.position.x=-.56; leftWing.rotation.y=-.2;
+    const rightWing = new THREE.Mesh(wingGeo, butterflyWingMats[i]); rightWing.position.x=.56; rightWing.rotation.y=.2;
+    insect.add(leftWing, rightWing, body); insect.userData.wings=[leftWing,rightWing];
+    butterflyGroup.add(insect); butterflies.push({ mesh:insect, phase:0, from:(i*2+1)%perchAnchors.length, to:(i*5+11)%perchAnchors.length, flying:false, duration:0, elapsed:0, restDuration:1.8, weave:0, weavePhase:i*1.3, sx:0,sy:0,sz:0,cx1:0,cy1:0,cz1:0,cx2:0,cy2:0,cz2:0 });
+  }
+  function beginInsectFlight(insect) {
+    insect.from = insect.to;
+    insect.to = (insect.from + 1 + Math.floor(Math.random()*(perchAnchors.length-1))) % perchAnchors.length;
+    const a=perchAnchors[insect.from].position, b=perchAnchors[insect.to].position;
+    insect.sx=insect.mesh.position.x; insect.sy=insect.mesh.position.y; insect.sz=insect.mesh.position.z;
+    const dx=b.x-insect.sx, dz=b.z-insect.sz, length=Math.max(1,Math.hypot(dx,dz));
+    const sideX=-dz/length, sideZ=dx/length;
+    const sweep=(Math.random() < .5 ? -1 : 1)*(7+Math.random()*10);
+    insect.cx1=insect.sx+dx*.24+sideX*sweep;
+    insect.cy1=Math.max(insect.sy,a.y)+5+Math.random()*7;
+    insect.cz1=insect.sz+dz*.24+sideZ*sweep;
+    insect.cx2=insect.sx+dx*.76-sideX*sweep*.75;
+    insect.cy2=Math.max(insect.sy,b.y)+4+Math.random()*7;
+    insect.cz2=insect.sz+dz*.76-sideZ*sweep*.75;
+    insect.duration=4.2+Math.random()*3.2; insect.elapsed=0; insect.weave=1.4+Math.random()*2.6; insect.flying=true;
+  }
+  function updateInsects(dt,t,group) {
+    for (let i=0;i<group.length;i++) {
+      const insect=group[i]; insect.phase+=dt;
+      if (!insect.flying) {
+        insect.mesh.position.copy(perchAnchors[insect.to].position);
+        const breath=1+Math.sin(t*2.4+insect.phase)*.04;
+        insect.mesh.scale.setScalar(breath);
+        if (insect.phase>=insect.restDuration) beginInsectFlight(insect);
+      } else {
+        insect.elapsed+=dt;
+        const u=Math.min(1,insect.elapsed/insect.duration), v=1-u;
+        const a=perchAnchors[insect.to].position;
+        // A long, looping cubic swoop with a gentle three-wave weave and bob, then a precise landing.
+        const u2=u*u, v2=v*v;
+        const x=v2*v*insect.sx+3*v2*u*insect.cx1+3*v*u2*insect.cx2+u2*u*a.x;
+        const y=v2*v*insect.sy+3*v2*u*insect.cy1+3*v*u2*insect.cy2+u2*u*a.y;
+        const z=v2*v*insect.sz+3*v2*u*insect.cz1+3*v*u2*insect.cz2+u2*u*a.z;
+        const envelope=Math.sin(Math.PI*u), weave=Math.sin(u*Math.PI*6+insect.weavePhase)*insect.weave*envelope;
+        const dx=a.x-insect.sx, dz=a.z-insect.sz, length=Math.max(1,Math.hypot(dx,dz));
+        insect.mesh.position.set(x-dz/length*weave, y+Math.sin(u*Math.PI*8+insect.weavePhase)*.85*envelope, z+dx/length*weave);
+        insect.mesh.scale.setScalar(1+Math.sin(t*12+i)*.08);
+        insect.mesh.rotation.y=Math.atan2(dx,dz);
+        if (insect.mesh.userData.wings) { const flap=Math.sin(t*22+i*1.7)*.72; insect.mesh.userData.wings[0].rotation.z=flap; insect.mesh.userData.wings[1].rotation.z=-flap; }
+        if (u>=1) { insect.flying=false; insect.phase=0; insect.restDuration=1.8+Math.random()*2; insect.mesh.position.copy(a); }
+      }
+    }
+  }
+  // Most are already in the air at load; a couple begin perched and launch shortly after.
+  function seedInsectFlights(list, offset) {
+    list.forEach((insect, i) => {
+      insect.mesh.position.copy(perchAnchors[insect.to].position);
+      insect.phase = i < 7 ? 0 : .55 + (i-7)*.75;
+      insect.restDuration = i < 7 ? 0 : 1.35;
+      if (i < 7) {
+        beginInsectFlight(insect);
+        insect.elapsed = insect.duration * (((i+offset)%7)/11);
+      }
+    });
+  }
+  seedInsectFlights(fireflies, 0);
+  seedInsectFlights(butterflies, 3);
+  setDayMode(false);
 
   // --- CAMERA & SMOOTH WAYPOINT NAVIGATION ---
   let radius = 70, targetRadius = 70;
@@ -1253,11 +1454,20 @@
 
   // --- ANIMATION LOOP ---
   const clock = new THREE.Clock();
+  let sceneTime = 0, animationFrame = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (animationFrame) cancelAnimationFrame(animationFrame); animationFrame=0; clock.stop(); }
+    else { clock.start(); animationFrame=requestAnimationFrame(animate); }
+  });
   function animate() {
+    animationFrame = 0;
+    if (document.hidden) return;
     try {
-    const t = clock.getElapsedTime();
+    const frameDelta = Math.min(clock.getDelta(), 0.05);
+    sceneTime += frameDelta;
+    const t = sceneTime;
     const frameNow = performance.now();
-    const frameDelta = cameraFrameTime ? Math.min((frameNow - cameraFrameTime) / 1000, 0.1) : 0;
+    const cameraDelta = cameraFrameTime ? Math.min((frameNow - cameraFrameTime) / 1000, 0.1) : 0;
     cameraFrameTime = frameNow;
 
     updateBass(t);
@@ -1289,6 +1499,10 @@
     stars.rotation.y += 0.00008;
     treeNodes.forEach((node, i) => { node.tree.rotation.z = Math.sin(t * .55 + i) * .012; });
     fruitNodes.forEach((fruit, i) => { fruit.position.y = fruit.userData.baseY + Math.sin(t * 1.5 + i * .8) * .14; });
+    cloudGroup.rotation.y += frameDelta * 0.012;
+    cloudClusters.forEach(cluster => { cluster.position.y = cluster.userData.baseY + Math.sin(t * .22 + cluster.userData.phase) * .7; });
+    updateInsects(frameDelta,t,fireflies);
+    updateInsects(frameDelta,t,butterflies);
     for (const record of tabletRecords) {
       if (!record.visible) continue;
       const elapsed = Math.max(0, (frameNow - record.bornAt) / 1000);
@@ -1306,7 +1520,7 @@
       if (particle.age >= particle.life) { scene.remove(particle.mesh); particle.mesh.material.dispose(); tabletSparks.splice(i, 1); }
     }
     renderer.render(scene, camera);
-    requestAnimationFrame(animate);
+    animationFrame=requestAnimationFrame(animate);
     } catch (error) {
       reportSceneFailure(error);
     }
@@ -1319,6 +1533,7 @@
       box.classList.add('show');
     }
   }
+  clock.start();
   animate();
   } catch (error) {
     const box = document.getElementById('scene-error');
@@ -1329,6 +1544,7 @@
     }
   }
 </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
